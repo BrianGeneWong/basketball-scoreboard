@@ -145,6 +145,63 @@
   .hint { color: var(--muted); font-size: 12px; }
 
   .btn-newgame { background: transparent; color: var(--muted); font-weight: 600; padding: 10px 18px; }
+
+  .game-clock-wrap {
+    background: #000;
+    border-radius: 10px;
+    padding: 8px 10px 10px;
+    cursor: pointer;
+    border: 1px solid #2a3142;
+  }
+  .game-clock-wrap:hover { border-color: var(--muted); }
+  .period { color: var(--muted); font-size: 15px; font-weight: 800; letter-spacing: 0.12em; }
+  .game-clock {
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: clamp(52px, 9vw, 84px);
+    font-weight: 800;
+    line-height: 1.05;
+    color: #ffd23f;
+    text-shadow: 0 0 20px rgba(255, 210, 63, 0.3);
+  }
+  .game-clock.expired { animation: flash 0.5s steps(2) infinite; }
+  .edit-hint { color: var(--muted); font-size: 11px; }
+  .shot-clock.off { color: #3a404d; text-shadow: none; }
+
+  dialog {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid #2a3142;
+    border-radius: var(--radius);
+    padding: 20px;
+    width: min(420px, calc(100vw - 32px));
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+  dialog h2 { margin: 0 0 14px; font-size: 18px; }
+  .field { display: grid; gap: 6px; margin-bottom: 16px; }
+  .field > label, .field > .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .time-inputs { display: flex; align-items: center; gap: 6px; justify-content: center; font-size: 28px; font-weight: 800; }
+  .time-inputs input, .num-input {
+    width: 80px;
+    font: inherit;
+    text-align: center;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid #2a3142;
+    border-radius: 8px;
+    padding: 6px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .num-input { font-size: 18px; font-weight: 700; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .grid4 button, .chips button { padding: 10px 4px; font-size: 15px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .chips button.on { background: #ffd23f; border-color: #ffd23f; color: #1a1400; }
+  .stepper { display: flex; gap: 8px; align-items: center; }
+  .stepper .val { min-width: 64px; text-align: center; font-size: 20px; font-weight: 800; }
+  .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  .btn-primary { background: #ffd23f; border-color: #ffd23f; color: #1a1400; }
 </style>
 </head>
 <body>
@@ -175,9 +232,14 @@
   </section>
 
   <section class="panel clock-panel">
+    <div class="game-clock-wrap" id="gameClockWrap" role="button" tabindex="0" aria-label="Edit game clock">
+      <div class="period" id="periodLabel">Q1</div>
+      <div class="game-clock" id="gameClock">12:00</div>
+      <div class="edit-hint">Tap to edit</div>
+    </div>
+    <button class="btn-run" id="runBtn">Start</button>
     <div class="clock-label">Shot Clock</div>
     <div class="shot-clock" id="shotClock">24</div>
-    <button class="btn-run" id="runBtn">Start</button>
     <div class="row">
       <button class="btn-reset" data-reset="24">24</button>
       <button class="btn-reset" data-reset="14">14</button>
@@ -215,6 +277,62 @@
   </footer>
 </main>
 
+<dialog id="clockDialog">
+  <form method="dialog" id="clockForm">
+    <h2>Edit game clock</h2>
+
+    <div class="field">
+      <span class="label">Time remaining</span>
+      <div class="time-inputs">
+        <input type="number" id="editMin" min="0" max="99" inputmode="numeric" aria-label="Minutes">
+        <span>:</span>
+        <input type="number" id="editSec" min="0" max="59" step="0.1" inputmode="decimal" aria-label="Seconds">
+      </div>
+      <div class="grid4">
+        <button type="button" data-adjust="-60000">−1 min</button>
+        <button type="button" data-adjust="-1000">−1 sec</button>
+        <button type="button" data-adjust="1000">+1 sec</button>
+        <button type="button" data-adjust="60000">+1 min</button>
+      </div>
+      <button type="button" id="fullPeriodBtn">Reset to full period</button>
+    </div>
+
+    <div class="field">
+      <span class="label">Period</span>
+      <div class="stepper">
+        <button type="button" id="periodDown" aria-label="Previous period">−</button>
+        <span class="val" id="editPeriodLabel">Q1</span>
+        <button type="button" id="periodUp" aria-label="Next period">+</button>
+        <button type="button" id="nextPeriodBtn" style="margin-left:auto">Start next period</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">Period length (minutes)</span>
+      <div class="chips" id="lengthChips">
+        <button type="button" data-length="8">8</button>
+        <button type="button" data-length="10">10</button>
+        <button type="button" data-length="12">12</button>
+        <button type="button" data-length="20">20</button>
+        <input type="number" class="num-input" id="editLength" min="1" max="60" inputmode="numeric" aria-label="Custom period length">
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">Game format</span>
+      <div class="chips" id="formatChips">
+        <button type="button" data-periods="4">Quarters</button>
+        <button type="button" data-periods="2">Halves</button>
+      </div>
+    </div>
+
+    <div class="dialog-actions">
+      <button type="button" id="cancelEdit">Cancel</button>
+      <button type="submit" class="btn-primary" id="saveEdit">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 (() => {
   const STORAGE_KEY = "bball-scoreboard-v1";
@@ -224,6 +342,10 @@
     home: { name: "Home", score: 0, fouls: 0, timeouts: 0 },
     away: { name: "Away", score: 0, fouls: 0, timeouts: 0 },
     shotClockMs: 24000,
+    periodLengthMin: 12,
+    periodsPerGame: 4,
+    period: 1,
+    gameClockMs: 12 * 60000,
   });
 
   let state;
@@ -232,52 +354,186 @@
 
   const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
-  // ---- Shot clock ----
+  // ---- Clocks (game + shot run together) ----
   const clockEl = document.getElementById("shotClock");
+  const gameEl = document.getElementById("gameClock");
+  const periodEl = document.getElementById("periodLabel");
   const runBtn = document.getElementById("runBtn");
   let running = false;
-  let endAt = 0;
-  let rafId = 0;
+  let lastTick = 0;
+  let intervalId = 0;
+
+  function periodName(p, perGame) {
+    if (p > perGame) return "OT" + (p - perGame > 1 ? p - perGame : "");
+    return (perGame === 2 ? "H" : "Q") + p;
+  }
+
+  function formatGame(ms) {
+    if (ms >= 60000) {
+      const total = Math.ceil(ms / 1000);
+      return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0");
+    }
+    return (Math.floor(ms / 100) / 10).toFixed(1); // under a minute: tenths
+  }
+
+  // Shot clock is switched off when less game time remains than shot time.
+  const shotClockOff = () => state.gameClockMs < state.shotClockMs;
 
   function renderClock() {
-    const secs = Math.ceil(state.shotClockMs / 1000);
-    clockEl.textContent = secs;
-    clockEl.classList.toggle("expired", state.shotClockMs <= 0);
+    const off = shotClockOff();
+    clockEl.textContent = off ? "––" : Math.ceil(state.shotClockMs / 1000);
+    clockEl.classList.toggle("off", off);
+    clockEl.classList.toggle("expired", !off && state.shotClockMs <= 0);
+    gameEl.textContent = formatGame(state.gameClockMs);
+    gameEl.classList.toggle("expired", state.gameClockMs <= 0);
+    periodEl.textContent = periodName(state.period, state.periodsPerGame);
     runBtn.textContent = running ? "Stop" : "Start";
     runBtn.classList.toggle("running", running);
   }
 
   function tick() {
-    state.shotClockMs = Math.max(0, endAt - performance.now());
-    if (state.shotClockMs === 0) { running = false; buzz(); save(); }
+    const now = performance.now();
+    const dt = now - lastTick;
+    lastTick = now;
+    const shotWasOff = shotClockOff();
+    state.gameClockMs = Math.max(0, state.gameClockMs - dt);
+    state.shotClockMs = Math.max(0, state.shotClockMs - dt);
+    if (state.gameClockMs === 0 || (!shotWasOff && state.shotClockMs === 0)) {
+      stop();
+      buzz();
+    }
     renderClock();
-    if (running) rafId = requestAnimationFrame(tick);
   }
 
   function start() {
-    if (running || state.shotClockMs <= 0) return;
+    if (running || state.gameClockMs <= 0) return;
+    if (state.shotClockMs <= 0 && !shotClockOff()) return; // reset the shot clock first
     running = true;
-    endAt = performance.now() + state.shotClockMs;
-    rafId = requestAnimationFrame(tick);
+    lastTick = performance.now();
+    intervalId = setInterval(tick, 50);
     renderClock();
   }
 
   function stop() {
     if (!running) return;
+    tickOnce();
     running = false;
-    cancelAnimationFrame(rafId);
-    state.shotClockMs = Math.max(0, endAt - performance.now());
+    clearInterval(intervalId);
     save();
     renderClock();
   }
 
-  // Reset keeps the clock running if it was running.
+  // Account for time since the last interval before stopping.
+  function tickOnce() {
+    const dt = performance.now() - lastTick;
+    lastTick += dt;
+    state.gameClockMs = Math.max(0, state.gameClockMs - dt);
+    state.shotClockMs = Math.max(0, state.shotClockMs - dt);
+  }
+
+  // Reset keeps the clocks running if they were running.
   function resetClock(seconds) {
     state.shotClockMs = seconds * 1000;
-    if (running) endAt = performance.now() + state.shotClockMs;
     save();
     renderClock();
   }
+
+  // ---- Game clock editor ----
+  const dialog = document.getElementById("clockDialog");
+  const editMin = document.getElementById("editMin");
+  const editSec = document.getElementById("editSec");
+  const editLength = document.getElementById("editLength");
+  const editPeriodLabel = document.getElementById("editPeriodLabel");
+  let draft = null;
+
+  function draftMsFromInputs() {
+    const m = Math.max(0, Math.floor(Number(editMin.value) || 0));
+    const s = Math.max(0, Number(editSec.value) || 0);
+    return Math.round((m * 60 + s) * 1000);
+  }
+
+  function renderDraft() {
+    const total = Math.max(0, draft.gameClockMs);
+    let m = Math.floor(total / 60000);
+    let s = (total % 60000) / 1000;
+    editMin.value = m;
+    editSec.value = Number.isInteger(s) ? String(s).padStart(2, "0") : s.toFixed(1);
+    editLength.value = draft.periodLengthMin;
+    editPeriodLabel.textContent = periodName(draft.period, draft.periodsPerGame);
+    document.querySelectorAll("#lengthChips [data-length]").forEach(b =>
+      b.classList.toggle("on", Number(b.dataset.length) === draft.periodLengthMin));
+    document.querySelectorAll("#formatChips [data-periods]").forEach(b =>
+      b.classList.toggle("on", Number(b.dataset.periods) === draft.periodsPerGame));
+  }
+
+  function openEditor() {
+    stop();
+    draft = {
+      gameClockMs: state.gameClockMs,
+      period: state.period,
+      periodLengthMin: state.periodLengthMin,
+      periodsPerGame: state.periodsPerGame,
+      newPeriod: false,
+    };
+    renderDraft();
+    dialog.showModal();
+  }
+
+  editMin.addEventListener("input", () => { draft.gameClockMs = draftMsFromInputs(); });
+  editSec.addEventListener("input", () => { draft.gameClockMs = draftMsFromInputs(); });
+  editMin.addEventListener("change", renderDraft);
+  editSec.addEventListener("change", renderDraft);
+
+  dialog.querySelectorAll("[data-adjust]").forEach(btn => btn.addEventListener("click", () => {
+    draft.gameClockMs = Math.max(0, draftMsFromInputs() + Number(btn.dataset.adjust));
+    renderDraft();
+  }));
+  document.getElementById("fullPeriodBtn").addEventListener("click", () => {
+    draft.gameClockMs = draft.periodLengthMin * 60000;
+    renderDraft();
+  });
+  document.getElementById("periodDown").addEventListener("click", () => {
+    draft.period = Math.max(1, draft.period - 1); renderDraft();
+  });
+  document.getElementById("periodUp").addEventListener("click", () => {
+    draft.period = Math.min(20, draft.period + 1); renderDraft();
+  });
+  document.getElementById("nextPeriodBtn").addEventListener("click", () => {
+    draft.period = Math.min(20, draft.period + 1);
+    // Overtime is 5 minutes; regulation periods use the period length.
+    draft.gameClockMs = draft.period > draft.periodsPerGame ? 5 * 60000 : draft.periodLengthMin * 60000;
+    draft.newPeriod = true;
+    renderDraft();
+  });
+  dialog.querySelectorAll("[data-length]").forEach(btn => btn.addEventListener("click", () => {
+    setLength(Number(btn.dataset.length));
+  }));
+  editLength.addEventListener("change", () => setLength(Number(editLength.value)));
+  function setLength(min) {
+    if (!min || min < 1) { renderDraft(); return; }
+    const wasFull = draft.gameClockMs === draft.periodLengthMin * 60000;
+    draft.periodLengthMin = Math.min(60, Math.round(min));
+    if (wasFull) draft.gameClockMs = draft.periodLengthMin * 60000; // keep a fresh period full
+    renderDraft();
+  }
+  dialog.querySelectorAll("[data-periods]").forEach(btn => btn.addEventListener("click", () => {
+    draft.periodsPerGame = Number(btn.dataset.periods); renderDraft();
+  }));
+
+  document.getElementById("cancelEdit").addEventListener("click", () => dialog.close());
+  document.getElementById("clockForm").addEventListener("submit", () => {
+    state.gameClockMs = draftMsFromInputs();
+    state.period = draft.period;
+    state.periodLengthMin = draft.periodLengthMin;
+    state.periodsPerGame = draft.periodsPerGame;
+    if (draft.newPeriod) { state.shotClockMs = 24000; }
+    save();
+    renderClock();
+  });
+
+  const gameWrap = document.getElementById("gameClockWrap");
+  gameWrap.addEventListener("click", openEditor);
+  gameWrap.addEventListener("keydown", e => { if (e.key === "Enter") openEditor(); });
 
   let audioCtx;
   function buzz() {
@@ -334,19 +590,22 @@
   });
 
   document.getElementById("newGame").addEventListener("click", () => {
-    if (!confirm("Start a new game? Scores, fouls, timeouts and the shot clock will reset (team names are kept).")) return;
+    if (!confirm("Start a new game? Scores, fouls, timeouts, period and both clocks will reset (team names and period length are kept).")) return;
     stop();
-    const names = { home: state.home.name, away: state.away.name };
+    const keep = { home: state.home.name, away: state.away.name, len: state.periodLengthMin, per: state.periodsPerGame };
     state = defaults();
-    state.home.name = names.home;
-    state.away.name = names.away;
+    state.home.name = keep.home;
+    state.away.name = keep.away;
+    state.periodLengthMin = keep.len;
+    state.periodsPerGame = keep.per;
+    state.gameClockMs = keep.len * 60000;
     save();
     renderTeam("home"); renderTeam("away"); renderClock();
   });
 
   // ---- Keyboard shortcuts ----
   document.addEventListener("keydown", e => {
-    if (e.target.tagName === "INPUT") return;
+    if (e.target.tagName === "INPUT" || dialog.open) return;
     if (e.code === "Space") { e.preventDefault(); running ? stop() : start(); }
     else if (e.key === "q" || e.key === "Q") change("home", "score", 1);
     else if (e.key === "p" || e.key === "P") change("away", "score", 1);
