@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Basketball Scoreboard</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #151922;
+    --panel-2: #1d2230;
+    --text: #f2f4f8;
+    --muted: #8a93a6;
+    --home: #ff7a1a;
+    --away: #3aa0ff;
+    --clock: #ff3b3b;
+    --ok: #2ecc71;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: max(16px, env(safe-area-inset-top)) 16px 24px;
+    display: grid;
+    gap: 16px;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas: "home clock away" "footer footer footer";
+    align-items: start;
+  }
+  @media (max-width: 760px) {
+    main {
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas: "clock clock" "home away" "footer footer";
+    }
+  }
+  .team { grid-area: home; }
+  .team.away { grid-area: away; }
+  .clock-panel { grid-area: clock; }
+  footer { grid-area: footer; display: flex; justify-content: center; }
+
+  .panel {
+    background: var(--panel);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: grid;
+    gap: 12px;
+  }
+  .team { border-top: 6px solid var(--home); }
+  .team.away { border-top-color: var(--away); }
+
+  .team-name {
+    width: 100%;
+    background: transparent;
+    border: 1px dashed transparent;
+    border-radius: 8px;
+    color: var(--text);
+    font: inherit;
+    font-size: clamp(18px, 3vw, 26px);
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 6px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .team-name:hover, .team-name:focus { border-color: var(--muted); outline: none; background: var(--panel-2); }
+
+  .score {
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(72px, 14vw, 140px);
+    font-weight: 800;
+    line-height: 1;
+    text-align: center;
+  }
+  .home .score { color: var(--home); }
+  .away .score { color: var(--away); }
+
+  button {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid #2a3142;
+    border-radius: 10px;
+    padding: 12px 10px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.06s, background 0.15s;
+  }
+  button:active { transform: scale(0.96); }
+  button:hover { background: #262d3e; }
+
+  .btn-score {
+    font-size: 22px;
+    padding: 16px;
+  }
+  .home .btn-score { background: var(--home); border-color: var(--home); color: #1a0d00; }
+  .away .btn-score { background: var(--away); border-color: var(--away); color: #001326; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .stat {
+    background: var(--panel-2);
+    border-radius: 10px;
+    padding: 10px;
+    display: grid;
+    gap: 8px;
+  }
+  .stat-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .stat-label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .stat-value { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat .row button { padding: 10px 6px; font-size: 18px; }
+  .bonus { color: var(--clock); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; visibility: hidden; }
+  .bonus.on { visibility: visible; }
+
+  .minus { color: var(--muted); font-size: 14px; padding: 8px; }
+
+  .clock-panel { min-width: 240px; text-align: center; }
+  .clock-label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; }
+  .shot-clock {
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: clamp(84px, 16vw, 150px);
+    font-weight: 800;
+    line-height: 1;
+    color: var(--clock);
+    text-shadow: 0 0 24px rgba(255, 59, 59, 0.35);
+  }
+  .shot-clock.expired { animation: flash 0.5s steps(2) infinite; }
+  @keyframes flash { 50% { opacity: 0.15; } }
+  .btn-reset { font-size: 28px; padding: 18px 10px; }
+  .btn-run.running { background: var(--ok); border-color: var(--ok); color: #002611; }
+  .hint { color: var(--muted); font-size: 12px; }
+
+  .btn-newgame { background: transparent; color: var(--muted); font-weight: 600; padding: 10px 18px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="panel team home" data-team="home">
+    <input class="team-name" data-field="name" maxlength="20" aria-label="Home team name">
+    <div class="score" data-field="score">0</div>
+    <button class="btn-score" data-action="score" data-delta="1">+1</button>
+    <button class="minus" data-action="score" data-delta="-1">Undo point (−1)</button>
+    <div class="row">
+      <div class="stat">
+        <div class="stat-head"><span class="stat-label">Fouls</span><span class="bonus" data-field="bonus">Bonus</span></div>
+        <div class="stat-value" data-field="fouls">0</div>
+        <div class="row">
+          <button data-action="fouls" data-delta="-1" aria-label="Remove foul">−</button>
+          <button data-action="fouls" data-delta="1" aria-label="Add foul">+</button>
+        </div>
+      </div>
+      <div class="stat">
+        <div class="stat-head"><span class="stat-label">Timeouts</span></div>
+        <div class="stat-value" data-field="timeouts">0</div>
+        <div class="row">
+          <button data-action="timeouts" data-delta="-1" aria-label="Remove timeout">−</button>
+          <button data-action="timeouts" data-delta="1" aria-label="Add timeout">+</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel clock-panel">
+    <div class="clock-label">Shot Clock</div>
+    <div class="shot-clock" id="shotClock">24</div>
+    <button class="btn-run" id="runBtn">Start</button>
+    <div class="row">
+      <button class="btn-reset" data-reset="24">24</button>
+      <button class="btn-reset" data-reset="14">14</button>
+    </div>
+    <div class="hint">Space: start/stop · Q / P: +1 home / away</div>
+  </section>
+
+  <section class="panel team away" data-team="away">
+    <input class="team-name" data-field="name" maxlength="20" aria-label="Away team name">
+    <div class="score" data-field="score">0</div>
+    <button class="btn-score" data-action="score" data-delta="1">+1</button>
+    <button class="minus" data-action="score" data-delta="-1">Undo point (−1)</button>
+    <div class="row">
+      <div class="stat">
+        <div class="stat-head"><span class="stat-label">Fouls</span><span class="bonus" data-field="bonus">Bonus</span></div>
+        <div class="stat-value" data-field="fouls">0</div>
+        <div class="row">
+          <button data-action="fouls" data-delta="-1" aria-label="Remove foul">−</button>
+          <button data-action="fouls" data-delta="1" aria-label="Add foul">+</button>
+        </div>
+      </div>
+      <div class="stat">
+        <div class="stat-head"><span class="stat-label">Timeouts</span></div>
+        <div class="stat-value" data-field="timeouts">0</div>
+        <div class="row">
+          <button data-action="timeouts" data-delta="-1" aria-label="Remove timeout">−</button>
+          <button data-action="timeouts" data-delta="1" aria-label="Add timeout">+</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <button class="btn-newgame" id="newGame">New game</button>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const STORAGE_KEY = "bball-scoreboard-v1";
+  const BONUS_FOULS = 5;
+
+  const defaults = () => ({
+    home: { name: "Home", score: 0, fouls: 0, timeouts: 0 },
+    away: { name: "Away", score: 0, fouls: 0, timeouts: 0 },
+    shotClockMs: 24000,
+  });
+
+  let state;
+  try { state = Object.assign(defaults(), JSON.parse(localStorage.getItem(STORAGE_KEY))); }
+  catch { state = defaults(); }
+
+  const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+  // ---- Shot clock ----
+  const clockEl = document.getElementById("shotClock");
+  const runBtn = document.getElementById("runBtn");
+  let running = false;
+  let endAt = 0;
+  let rafId = 0;
+
+  function renderClock() {
+    const secs = Math.ceil(state.shotClockMs / 1000);
+    clockEl.textContent = secs;
+    clockEl.classList.toggle("expired", state.shotClockMs <= 0);
+    runBtn.textContent = running ? "Stop" : "Start";
+    runBtn.classList.toggle("running", running);
+  }
+
+  function tick() {
+    state.shotClockMs = Math.max(0, endAt - performance.now());
+    if (state.shotClockMs === 0) { running = false; buzz(); save(); }
+    renderClock();
+    if (running) rafId = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (running || state.shotClockMs <= 0) return;
+    running = true;
+    endAt = performance.now() + state.shotClockMs;
+    rafId = requestAnimationFrame(tick);
+    renderClock();
+  }
+
+  function stop() {
+    if (!running) return;
+    running = false;
+    cancelAnimationFrame(rafId);
+    state.shotClockMs = Math.max(0, endAt - performance.now());
+    save();
+    renderClock();
+  }
+
+  // Reset keeps the clock running if it was running.
+  function resetClock(seconds) {
+    state.shotClockMs = seconds * 1000;
+    if (running) endAt = performance.now() + state.shotClockMs;
+    save();
+    renderClock();
+  }
+
+  let audioCtx;
+  function buzz() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "square";
+      osc.frequency.value = 220;
+      gain.gain.value = 0.15;
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.8);
+    } catch {}
+  }
+
+  runBtn.addEventListener("click", () => (running ? stop() : start()));
+  document.querySelectorAll("[data-reset]").forEach(btn =>
+    btn.addEventListener("click", () => resetClock(Number(btn.dataset.reset)))
+  );
+
+  // ---- Teams ----
+  function renderTeam(key) {
+    const panel = document.querySelector(`[data-team="${key}"]`);
+    const t = state[key];
+    const nameInput = panel.querySelector('[data-field="name"]');
+    if (document.activeElement !== nameInput) nameInput.value = t.name;
+    panel.querySelector('[data-field="score"]').textContent = t.score;
+    panel.querySelector('[data-field="fouls"]').textContent = t.fouls;
+    panel.querySelector('[data-field="timeouts"]').textContent = t.timeouts;
+    panel.querySelector('[data-field="bonus"]').classList.toggle("on", t.fouls >= BONUS_FOULS);
+  }
+
+  function change(key, field, delta) {
+    const t = state[key];
+    t[field] = Math.max(0, t[field] + delta);
+    if (field === "score" && delta > 0) resetClock(24);
+    save();
+    renderTeam(key);
+  }
+
+  ["home", "away"].forEach(key => {
+    const panel = document.querySelector(`[data-team="${key}"]`);
+    panel.querySelectorAll("[data-action]").forEach(btn =>
+      btn.addEventListener("click", () => change(key, btn.dataset.action, Number(btn.dataset.delta)))
+    );
+    const nameInput = panel.querySelector('[data-field="name"]');
+    nameInput.addEventListener("input", () => { state[key].name = nameInput.value; save(); });
+    nameInput.addEventListener("blur", () => {
+      if (!nameInput.value.trim()) { state[key].name = key === "home" ? "Home" : "Away"; save(); renderTeam(key); }
+    });
+    nameInput.addEventListener("keydown", e => { if (e.key === "Enter") nameInput.blur(); });
+    renderTeam(key);
+  });
+
+  document.getElementById("newGame").addEventListener("click", () => {
+    if (!confirm("Start a new game? Scores, fouls, timeouts and the shot clock will reset (team names are kept).")) return;
+    stop();
+    const names = { home: state.home.name, away: state.away.name };
+    state = defaults();
+    state.home.name = names.home;
+    state.away.name = names.away;
+    save();
+    renderTeam("home"); renderTeam("away"); renderClock();
+  });
+
+  // ---- Keyboard shortcuts ----
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.code === "Space") { e.preventDefault(); running ? stop() : start(); }
+    else if (e.key === "q" || e.key === "Q") change("home", "score", 1);
+    else if (e.key === "p" || e.key === "P") change("away", "score", 1);
+  });
+
+  renderClock();
+})();
+</script>
+</body>
+</html>
