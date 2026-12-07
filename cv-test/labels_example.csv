@@ -1,0 +1,9 @@
+# One row per made basket. Save as footage/<video name>.csv (same name as the video file).
+# time: when the ball goes through the net, from the start of the video (m:ss, h:mm:ss, or seconds; .5 ok)
+# hoop: left or right, as seen from the camera at center court
+# note: optional (free throw, tip-in, camera was panning, ...)
+time,hoop,note
+0:42,left,
+1:15.5,right,layup
+3:02,left,free throw
+1:02:10,right,

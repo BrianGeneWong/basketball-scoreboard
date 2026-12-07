@@ -1,0 +1,7 @@
+# cv-test: never commit game footage, outputs, model weights or the virtualenv
+cv-test/.venv/
+cv-test/footage/
+cv-test/output/
+cv-test/models/
+*.pt
+__pycache__/
